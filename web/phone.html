@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0908">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>STR34M1X</title>
+<style>
+:root { --cyan: #ff6a3d; --text: #f2ebe4; --muted: #9a8f86; --bg: #0b0908; --card: #151210; --line: #2c241f; --red: #ff3a2a; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 600 16px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; }
+header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+h1 { margin: 0; font: 800 30px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 1px; }
+h1 span { color: var(--cyan); }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+#state { font-size: 13px; color: var(--muted); text-align: right; }
+#state.on { color: var(--cyan); }
+#state.bad { color: var(--red); }
+#start { display: block; width: 100%; margin: 18vh 0 16px; padding: 34px 0; border-radius: 22px; border: 2px solid var(--cyan);
+         background: radial-gradient(circle at 50% 30%, #3d1708, #140703 70%); color: var(--text); font-family: inherit; font-size: 26px; font-weight: 800;
+         letter-spacing: 1px; box-shadow: 0 0 40px #ff6a3d33; }
+#start small { display: block; font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 8px; letter-spacing: 0; }
+.hint { color: var(--muted); font-size: 13px; text-align: center; margin: 6px 0; }
+#ui { display: none; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.lufs { display: flex; align-items: flex-end; justify-content: space-between; }
+.big { font-size: 54px; line-height: 1; font-weight: 800; }
+.big small { font-size: 16px; color: var(--muted); margin-left: 4px; }
+.row { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+.row b { color: var(--text); }
+.bar { height: 10px; border-radius: 5px; background: #1a0f0a; overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; width: 0; background: #ffc04d; transition: width .2s; }
+.bar.warn i { background: var(--red); }
+label.t { font-size: 12px; color: var(--muted); letter-spacing: 1px; display: block; margin: 0 0 8px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { flex: 1 1 auto; min-width: 30%; padding: 13px 6px; border-radius: 12px; border: 1px solid var(--line); background: #100c0a;
+              color: var(--text); font-family: inherit; font-size: 15px; font-weight: 700; }
+.seg button.on { border-color: var(--cyan); background: #3a160a; color: #fff; box-shadow: inset 0 0 12px #ff6a3d40; }
+.seg button:disabled { opacity: .35; }
+input[type=range] { width: 100%; accent-color: var(--cyan); height: 30px; }
+#notes button { min-width: 22%; }
+#noteText { width: 100%; margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: #100c0a; color: var(--text); font-family: inherit; font-size: 16px; font-weight: 600; }
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #3a160a; border: 1px solid var(--cyan); color: #fff;
+         padding: 10px 18px; border-radius: 22px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 16px; }
+footer a { color: var(--cyan); text-decoration: none; }
+</style>
+</head>
+<body>
+<header><h1>STR<span>34</span>M1X</h1><div id="state" class="mono">not connected</div></header>
+
+<div id="intro">
+  <button id="start">TAP TO LISTEN<small>your mix, live from the studio</small></button>
+  <p class="hint">Same WiFi as the computer. Silent switch off, screen lock off while you listen.</p>
+  <p class="hint">Car check: connect this phone to the car's Bluetooth first.</p>
+</div>
+
+<div id="ui">
+  <div class="card">
+    <div class="lufs">
+      <div><label class="t">SHORT-TERM</label><div class="big mono" id="st">--<small>LUFS</small></div></div>
+      <div style="text-align:right"><label class="t">INTEGRATED</label><div class="mono" style="font-size:26px" id="int">--</div></div>
+    </div>
+    <div class="row"><span>PEAK <b class="mono" id="peak">--</b></span><span>PLATFORM <b class="mono" id="pgain">--</b></span><span>DELAY <b class="mono" id="lat">--</b></span></div>
+    <div class="row" style="display:block"><span>BASS YOUR PHONE CAN'T PLAY <b class="mono" id="bassv">--</b></span><div class="bar" id="bassbar"><i id="bass"></i></div></div>
+    <div class="row" style="display:block"><span>GONE IN MONO <b class="mono" id="monov">--</b></span><div class="bar" id="monobar"><i id="monol"></i></div></div>
+  </div>
+
+  <div class="card"><label class="t">LISTEN TO</label>
+    <div class="seg" id="src"><button data-v="0">MY MIX</button><button data-v="1" id="refbtn">REFERENCE</button></div>
+    <div class="hint" id="refname"></div>
+  </div>
+
+  <div class="card"><label class="t">AS IT PLAYS ON</label>
+    <div class="seg" id="plat"><button data-v="0">AS IS</button><button data-v="1">SPOTIFY</button><button data-v="2">YOUTUBE</button>
+      <button data-v="3">APPLE MUSIC</button><button data-v="4">TIKTOK</button><button data-v="5">INSTAGRAM</button></div>
+  </div>
+
+  <div class="card"><label class="t">SPEAKERS</label>
+    <div class="seg" id="mono"><button data-v="0">STEREO</button><button data-v="1">MONO</button></div>
+    <label class="t" style="margin-top:14px">VOLUME (THIS PHONE)</label>
+    <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8">
+  </div>
+
+  <div class="card" id="notes"><label class="t">NOTE FOR LATER (LANDS IN THE PLUGIN AT THIS SPOT)</label>
+    <div class="seg"><button>BASS</button><button>VOCAL</button><button>HARSH</button><button>TOO QUIET</button><button>TOO LOUD</button><button>NICE</button></div>
+    <input id="noteText" placeholder="or type a note and press enter" maxlength="60">
+  </div>
+</div>
+
+<div id="toast"></div>
+<footer>SWTD AUDIO &middot; <a href="https://swtdr34mz-afk.github.io" target="_blank">swtdr34mz</a></footer>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var ctx = null, node = null, gain = null, ws = null, started = false;
+  /* the ring: stereo, 4 s at up to 96 kHz */
+  var CAP = 96000 * 4, ringL = new Float32Array(CAP), ringR = new Float32Array(CAP), wpos = 0, rpos = 0, srcRate = 48000;
+  var buffering = true, readFrac = 0, lastStatus = {};
+  function fill() { return (wpos - rpos + CAP) % CAP; }
+  var TARGET = 0.12;                                    /* seconds kept in hand against WiFi hiccups */
+
+  function toast(t) { var e = $("toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.opacity = 0; }, 1600); }
+  function setState(t, cls) { var e = $("state"); e.textContent = t; e.className = "mono " + (cls || ""); }
+
+  function onAudio(buf) {
+    var dv = new DataView(buf), rate = dv.getInt32(0, true);
+    if (rate > 8000 && rate !== srcRate) { srcRate = rate; rpos = wpos; buffering = true; }
+    var s = new Int16Array(buf, 4), n = s.length >> 1;
+    for (var i = 0; i < n; i++) {
+      ringL[wpos] = s[i * 2] / 32768; ringR[wpos] = s[i * 2 + 1] / 32768;
+      wpos = (wpos + 1) % CAP;
+      if (wpos === rpos) rpos = (rpos + 1) % CAP;      /* (full: the oldest goes) */
+    }
+  }
+
+  function process(e) {
+    var oL = e.outputBuffer.getChannelData(0), oR = e.outputBuffer.getChannelData(1), n = oL.length;
+    var have = fill() / srcRate;
+    if (buffering && have >= TARGET) buffering = false;
+    if (!buffering && have > TARGET * 4) { rpos = (wpos - Math.round(TARGET * srcRate) + CAP) % CAP; readFrac = 0; }   /* too far behind: catch up */
+    /* the step: the rates' ratio, nudged so the buffer stays near its target (the two clocks drift) */
+    var step = srcRate / ctx.sampleRate * (1 + Math.max(-0.01, Math.min(0.01, (have - TARGET) * 0.05)));
+    for (var i = 0; i < n; i++) {
+      if (buffering || fill() < 2) { oL[i] = oR[i] = 0; if (!buffering) buffering = true; continue; }
+      var a = rpos, b = (rpos + 1) % CAP, f = readFrac;
+      oL[i] = ringL[a] + (ringL[b] - ringL[a]) * f;
+      oR[i] = ringR[a] + (ringR[b] - ringR[a]) * f;
+      readFrac += step;
+      while (readFrac >= 1) { readFrac -= 1; rpos = (rpos + 1) % CAP; }
+    }
+  }
+
+  function connect() {
+    setState("connecting ...");
+    try { ws = new WebSocket("ws://" + location.host + "/ws"); } catch (err) { setState("no link", "bad"); setTimeout(connect, 1500); return; }
+    ws.binaryType = "arraybuffer";
+    ws.onopen = function () { setState("live", "on"); rpos = wpos; buffering = true; };
+    ws.onmessage = function (m) {
+      if (typeof m.data !== "string") { onAudio(m.data); return; }
+      var j; try { j = JSON.parse(m.data); } catch (err) { return; }
+      if (j.toast) toast(j.toast); else show(j);
+    };
+    ws.onclose = function () { setState("reconnecting ...", "bad"); setTimeout(connect, 1200); };
+    ws.onerror = function () { try { ws.close(); } catch (err) {} };
+  }
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+  function fmt(v, d) { return v <= -69 ? "--" : v.toFixed(d === undefined ? 1 : d); }
+  function mark(id, v) {
+    var b = $(id).querySelectorAll("button");
+    for (var i = 0; i < b.length; i++) b[i].classList.toggle("on", +b[i].dataset.v === v);
+  }
+  function show(j) {
+    lastStatus = j;
+    $("st").innerHTML = fmt(j.st) + "<small>LUFS</small>";
+    $("int").textContent = fmt(j.int);
+    $("peak").textContent = j.peak <= -69 ? "--" : j.peak.toFixed(1) + " dB";
+    $("pgain").textContent = j.plat ? (j.pgain >= 0 ? "+" : "") + j.pgain.toFixed(1) + " dB" : "OFF";
+    $("bass").style.width = Math.round(j.bass * 100) + "%"; $("bassv").textContent = Math.round(j.bass * 100) + " %";
+    $("bassbar").classList.toggle("warn", j.bass > 0.45);
+    $("monol").style.width = Math.round(j.mloss * 100) + "%"; $("monov").textContent = Math.round(j.mloss * 100) + " %";
+    $("monobar").classList.toggle("warn", j.mloss > 0.3);
+    mark("src", j.src); mark("plat", j.plat); mark("mono", j.mono);
+    $("refbtn").disabled = !j.ref;
+    $("refname").textContent = j.ref ? "REF: " + j.ref + (j.match ? "  (level-matched)" : "") : "no reference loaded - LOAD REF in the plugin";
+    var lat = ctx ? (fill() / srcRate + (node ? node.bufferSize / ctx.sampleRate : 0) + (ctx.outputLatency || ctx.baseLatency || 0)) : 0;
+    $("lat").textContent = ctx ? Math.round(lat * 1000) + " ms" : "--";
+    if (j.bypass) setState("plugin bypassed", "bad"); else if (ws && ws.readyState === 1) setState("live · " + j.listeners + " listening", "on");
+  }
+
+  function wire(id, key) {
+    $(id).addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b || b.disabled) return;
+      send({ set: key, v: +b.dataset.v });
+      mark(id, +b.dataset.v);
+    });
+  }
+  wire("src", "source"); wire("plat", "platform"); wire("mono", "mono");
+  $("vol").addEventListener("input", function () { if (gain) gain.gain.value = Math.pow(+this.value, 2) * 1.6; });
+  $("notes").querySelector(".seg").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return; send({ note: b.textContent }); toast("NOTE: " + b.textContent);
+  });
+  $("noteText").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || !this.value.trim()) return;
+    send({ note: this.value.trim() }); toast("NOTE: " + this.value.trim()); this.value = ""; this.blur();
+  });
+
+  $("start").addEventListener("click", function () {
+    if (started) return;
+    started = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (err) {}   /* iOS: play despite the silent switch */
+    var AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC({ latencyHint: "playback" });
+    node = ctx.createScriptProcessor(2048, 0, 2);
+    node.onaudioprocess = process;
+    gain = ctx.createGain(); gain.gain.value = Math.pow(0.8, 2) * 1.6;
+    node.connect(gain); gain.connect(ctx.destination);
+    if (ctx.state === "suspended") ctx.resume();
+    $("intro").style.display = "none"; $("ui").style.display = "block";
+    connect();
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && ctx && ctx.state !== "running") ctx.resume(); });
+})();
+</script>
+</body>
+</html>

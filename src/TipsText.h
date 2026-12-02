@@ -1,0 +1,43 @@
+/* the tooltips' words, from the STR34M1X manual (swtdr34mz-afk.github.io/manuals/str34m1x/).
+   Made by the manual tools: edit the manual's words there, not here. */
+#pragma once
+#include "SwtdHelp.h"
+
+static const swtd::TipText kTips[] = {
+    { "PHONE QR CODE", u8"Scan it with the phone's camera (same WiFi): the phone plays the mix live." },
+    { "QR CODE", u8"Scan it with the phone's camera (same WiFi): the phone plays the mix live." },
+    { "PHONE LIVE", u8"Lit while at least one phone listens. Several can." },
+    { "LIVE", u8"Lit while at least one phone listens. Several can." },
+    { "PHONE NET", u8"Next network address, if the computer has more than one (WiFi and LAN)." },
+    { "NET", u8"Next network address, if the computer has more than one (WiFi and LAN)." },
+    { "PHONE COPY", u8"Copies the address, to type it in by hand." },
+    { "LOUDNESS READOUT", u8"ST short-term, INT integrated (since play), PK peak, and what the platform does to it." },
+    { "READOUT", u8"ST short-term, INT integrated (since play), PK peak, and what the platform does to it." },
+    { "LOUDNESS RESET", u8"Starts the integrated loudness again (it also restarts on every play)." },
+    { "RESET", u8"Starts the integrated loudness again (it also restarts on every play)." },
+    { "TRANSLATION BASS LOST", u8"How much of the mix lies below what a phone speaker can play." },
+    { "BASS LOST", u8"How much of the mix lies below what a phone speaker can play." },
+    { "TRANSLATION MONO LOSS", u8"How much of the mix vanishes when left and right are summed." },
+    { "MONO LOSS", u8"How much of the mix vanishes when left and right are summed." },
+    { "LISTEN SOURCE", u8"MIX: your mix. REF: the reference track, on the monitors and the phone." },
+    { "SOURCE", u8"MIX: your mix. REF: the reference track, on the monitors and the phone." },
+    { "LISTEN MONO", u8"MONO sums left and right, like one phone speaker." },
+    { "MONO", u8"MONO sums left and right, like one phone speaker." },
+    { "LISTEN PLAYS ON", u8"What the platform's normalisation does: turned down to its target (Apple also up). TikTok and Instagram also lose the top." },
+    { "PLAYS ON", u8"What the platform's normalisation does: turned down to its target (Apple also up). TikTok and Instagram also lose the top." },
+    { "LISTEN SPEAKER SIM", u8"A rough phone, laptop, earbuds or car on your monitors. The phone never gets it." },
+    { "SPEAKER SIM", u8"A rough phone, laptop, earbuds or car on your monitors. The phone never gets it." },
+    { "REFERENCE LOAD", u8"Load a reference track (WAV, AIFF, FLAC, MP3, OGG)." },
+    { "LOAD", u8"Load a reference track (WAV, AIFF, FLAC, MP3, OGG)." },
+    { "REFERENCE FROM TOP", u8"The reference from its start." },
+    { "FROM TOP", u8"The reference from its start." },
+    { "REFERENCE MATCH", u8"The reference at your mix's loudness, so you compare the sound, not the volume." },
+    { "MATCH", u8"The reference at your mix's loudness, so you compare the sound, not the volume." },
+    { "REFERENCE TRIM", u8"The reference up or down by hand (-12 to +12 dB), on top of MATCH." },
+    { "TRIM", u8"The reference up or down by hand (-12 to +12 dB), on top of MATCH." },
+    { "NOTES NOTES", u8"What you tapped on the phone, at the song position it happened." },
+    { "NOTES", u8"What you tapped on the phone, at the song position it happened." },
+    { "NOTES COPY", u8"The notes as text." },
+    { "NOTES CLEAR", u8"Gone." },
+    { "CLEAR", u8"Gone." },
+};
