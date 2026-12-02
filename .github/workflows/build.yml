@@ -69,6 +69,7 @@ jobs:
           cd tests && mkdir -p out
           cc -O2 -Wall -o demo demo.c ../dsp/pocket.c -lm
           ./demo
+          node phone_sim.js
 
   # the panel as a picture (tools/render): the look, checked without a DAW; the window's size, the state, a phone
   # for real (the page, the WebSocket, the audio, a control and a note back) and the panel's parts (none overlapping)

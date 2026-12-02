@@ -100,9 +100,11 @@ footer a { color: var(--cyan); text-decoration: none; }
   var ctx = null, node = null, gain = null, ws = null, started = false;
   /* the ring: stereo, 4 s at up to 96 kHz */
   var CAP = 96000 * 4, ringL = new Float32Array(CAP), ringR = new Float32Array(CAP), wpos = 0, rpos = 0, srcRate = 48000;
-  var buffering = true, readFrac = 0, lastStatus = {};
+  var buffering = true, readFrac = 0, lastStatus = {}, gainNow = 0;
   function fill() { return (wpos - rpos + CAP) % CAP; }
-  var TARGET = 0.12;                                    /* seconds kept in hand against WiFi hiccups */
+  /* the time kept in hand against WiFi hiccups (phones sleep their WiFi in bursts): it starts at 0.25 s and grows
+     by 0.1 s after every dropout, up to 1 s, so a shaky network settles by itself */
+  var TARGET = 0.25, drops = 0;
 
   function toast(t) { var e = $("toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.opacity = 0; }, 1600); }
   function setState(t, cls) { var e = $("state"); e.textContent = t; e.className = "mono " + (cls || ""); }
@@ -114,24 +116,34 @@ footer a { color: var(--cyan); text-decoration: none; }
     for (var i = 0; i < n; i++) {
       ringL[wpos] = s[i * 2] / 32768; ringR[wpos] = s[i * 2 + 1] / 32768;
       wpos = (wpos + 1) % CAP;
-      if (wpos === rpos) rpos = (rpos + 1) % CAP;      /* (full: the oldest goes) */
+      if (wpos === rpos) rpos = (rpos + 1) % CAP;
     }
   }
 
   function process(e) {
     var oL = e.outputBuffer.getChannelData(0), oR = e.outputBuffer.getChannelData(1), n = oL.length;
     var have = fill() / srcRate;
-    if (buffering && have >= TARGET) buffering = false;
-    if (!buffering && have > TARGET * 4) { rpos = (wpos - Math.round(TARGET * srcRate) + CAP) % CAP; readFrac = 0; }   /* too far behind: catch up */
-    /* the step: the rates' ratio, nudged so the buffer stays near its target (the two clocks drift) */
-    var step = srcRate / ctx.sampleRate * (1 + Math.max(-0.01, Math.min(0.01, (have - TARGET) * 0.05)));
+    /* resuming after a dropout: start near the target (skipping what piled up while silent, never while playing) */
+    if (buffering && have >= TARGET && gainNow === 0) {
+      if (have > TARGET * 1.5) { rpos = (wpos - Math.round(TARGET * srcRate) + CAP) % CAP; readFrac = 0; have = TARGET; }
+      buffering = false;
+    }
+    /* the step: the rates' ratio, nudged (at most 2 %, inaudible) so the buffer stays near its target */
+    var step = srcRate / ctx.sampleRate * (1 + Math.max(-0.02, Math.min(0.02, (have - TARGET) * 0.04)));
+    var fade = 1 / (0.006 * ctx.sampleRate);              /* 6 ms in and out: no click at a dropout */
+    var low = Math.ceil(0.012 * srcRate) + 4;               /* (the fade-out needs this much still in hand) */
     for (var i = 0; i < n; i++) {
-      if (buffering || fill() < 2) { oL[i] = oR[i] = 0; if (!buffering) buffering = true; continue; }
+      var want = buffering ? 0 : 1;
+      if (!buffering && fill() < low) { buffering = true; want = 0; drops++; TARGET = Math.min(1.0, TARGET + 0.1); }
+      gainNow += want > gainNow ? Math.min(fade, want - gainNow) : -Math.min(fade, gainNow - want);
+      if (fill() < 2 || gainNow === 0) { oL[i] = oR[i] = 0; continue; }
       var a = rpos, b = (rpos + 1) % CAP, f = readFrac;
-      oL[i] = ringL[a] + (ringL[b] - ringL[a]) * f;
-      oR[i] = ringR[a] + (ringR[b] - ringR[a]) * f;
-      readFrac += step;
-      while (readFrac >= 1) { readFrac -= 1; rpos = (rpos + 1) % CAP; }
+      oL[i] = (ringL[a] + (ringL[b] - ringL[a]) * f) * gainNow;
+      oR[i] = (ringR[a] + (ringR[b] - ringR[a]) * f) * gainNow;
+      {
+        readFrac += step;
+        while (readFrac >= 1) { readFrac -= 1; rpos = (rpos + 1) % CAP; }
+      }
     }
   }
 
@@ -157,6 +169,7 @@ footer a { color: var(--cyan); text-decoration: none; }
   }
   function show(j) {
     lastStatus = j;
+    if (document.hidden) return;
     $("st").innerHTML = fmt(j.st) + "<small>LUFS</small>";
     $("int").textContent = fmt(j.int);
     $("peak").textContent = j.peak <= -69 ? "--" : j.peak.toFixed(1) + " dB";
@@ -196,7 +209,7 @@ footer a { color: var(--cyan); text-decoration: none; }
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (err) {}   /* iOS: play despite the silent switch */
     var AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC({ latencyHint: "playback" });
-    node = ctx.createScriptProcessor(2048, 0, 2);
+    node = ctx.createScriptProcessor(4096, 0, 2);   /* (big: the page and its work never starve it) */
     node.onaudioprocess = process;
     gain = ctx.createGain(); gain.gain.value = Math.pow(0.8, 2) * 1.6;
     node.connect(gain); gain.connect(ctx.destination);
