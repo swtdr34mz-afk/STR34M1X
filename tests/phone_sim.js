@@ -1,5 +1,5 @@
 // The phone page's playback, simulated: web/phone.html's audio core fed by a steady and a bursty WiFi.
-const fs=require('fs');const html=fs.readFileSync(require('path').join(__dirname,'..','web','phone.html'),'utf8');
+const fs=require('fs'), nodeProc=require('process');const html=fs.readFileSync(require('path').join(__dirname,'..','web','phone.html'),'utf8');
 let js=html.split('<script>')[1].split('</script>')[0];
 // pull out the audio core: from "var CAP" to before "function connect"
 const core=js.slice(js.indexOf('var CAP'), js.indexOf('function connect'));
@@ -34,4 +34,4 @@ drops=0; TARGET=0.25; rpos=wpos; buffering=true; gainNow=0;
 const a=run(10,0,30); drops=0; TARGET=0.25;
 const b=run(300,200,60);
 const ok=a.drops==0 && +a.maxJump<0.03 && +b.maxJump<0.03 && b.drops<=6;
-console.log(ok?'all good':'FAILED'); process.exit(ok?0:1);
+console.log(ok?'all good':'FAILED'); nodeProc.exit(ok?0:1);
