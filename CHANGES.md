@@ -6,6 +6,11 @@ post), and leave VERSION alone. After the merge into main the release is made by
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
+## Unreleased
+
+- The phone no longer crackles: the plugin never skips audio for a phone that is a moment behind, and the phone keeps more in hand (0.25 s, growing by itself on a shaky WiFi).
+- A dropout fades out and in instead of clicking.
+
 ## 0.1.0
 
 - First version: your mix bus, live on your phone - scan the QR code, same WiFi, no app.

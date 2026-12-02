@@ -4,7 +4,9 @@
 #include "BinaryData.h"
 #include <cstdlib>
 #include <algorithm>
-#if !JUCE_WINDOWS
+#if JUCE_WINDOWS
+ #include <winsock2.h>
+#else
  #include <sys/socket.h>
  #include <cerrno>
 #endif
@@ -47,8 +49,7 @@ juce::String phoneLinkAcceptKey(const juce::String &clientKey)
 struct PhoneLink::Client
 {
     std::unique_ptr<juce::StreamingSocket> socket;
-    juce::MemoryBlock in;
-    int drops = 0;
+    juce::MemoryBlock in, out;           /* what came; what waits to go (nothing is ever dropped: a gap is a click) */
     bool dead = false;
 };
 
@@ -196,6 +197,28 @@ static bool writeAll(juce::StreamingSocket &s, const void *data, int n)
         p += w; n -= (int)w;
     }
     return true;
+#endif
+}
+/* as much of it as the socket takes now, without waiting (-1: gone) */
+static int sendSome(juce::StreamingSocket &s, const void *data, int n)
+{
+#if JUCE_WINDOWS
+    SOCKET fd = (SOCKET)s.getRawSocketHandle();
+    u_long nb = 1; ioctlsocket(fd, FIONBIO, &nb);
+    int w = ::send(fd, (const char *)data, n, 0);
+    nb = 0; ioctlsocket(fd, FIONBIO, &nb);
+    if (w == SOCKET_ERROR) return WSAGetLastError() == WSAEWOULDBLOCK ? 0 : -1;
+    return w;
+#else
+    const int fd = s.getRawSocketHandle();
+    if (fd < 0) return -1;
+   #if JUCE_LINUX || JUCE_BSD
+    auto w = ::send(fd, data, (size_t)n, MSG_NOSIGNAL | MSG_DONTWAIT);
+   #else
+    auto w = ::send(fd, data, (size_t)n, MSG_DONTWAIT);
+   #endif
+    if (w < 0) return (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) ? 0 : -1;
+    return (int)w;
 #endif
 }
 static void noSigPipe(juce::StreamingSocket &s)
@@ -347,15 +370,16 @@ void PhoneLink::sendRound()
             else if (op == 9) { auto f = frame(10, payload.getData(), payload.getSize()); writeAll(s, f.getData(), (int)f.getSize()); }
         }
         if (c->dead) continue;
-        /* what goes to it: skipped while it cannot take it (a slow phone holds no one else up); gone after 3 s */
-        auto send = [&](const juce::MemoryBlock &b) {
-            if (c->dead) return;
-            if (s.waitUntilReady(false, 0) != 1) { if (++c->drops > 400) c->dead = true; return; }
-            if (!writeAll(s, b.getData(), (int)b.getSize())) c->dead = true;
-            else c->drops = 0;
-        };
-        for (auto &t : texts) send(t);
-        for (auto &a : audio) send(a);
+        /* what goes to it: queued, then as much as the socket takes; a phone more than 4 s behind is let go */
+        for (auto &t : texts) c->out.append(t.getData(), t.getSize());
+        for (auto &a : audio) c->out.append(a.getData(), a.getSize());
+        if (c->out.getSize() > 4u * 1024u * 1024u) { c->dead = true; continue; }
+        while (c->out.getSize() > 0) {
+            int w = sendSome(s, c->out.getData(), (int)juce::jmin((size_t)65536, c->out.getSize()));
+            if (w < 0) { c->dead = true; break; }
+            if (w == 0) break;
+            c->out.removeSection(0, (size_t)w);
+        }
     }
     size_t before = clients.size();
     clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto &c) { if (c->dead) c->socket->close(); return c->dead; }), clients.end());
