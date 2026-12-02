@@ -8,6 +8,7 @@ Discord post follow.
 
 ## Unreleased
 
+## 0.1.1
 - The phone no longer crackles: the plugin never skips audio for a phone that is a moment behind, and the phone keeps more in hand (0.25 s, growing by itself on a shaky WiFi).
 - A dropout fades out and in instead of clicking.
 
