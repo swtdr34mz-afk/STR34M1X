@@ -56,6 +56,10 @@ private:
     std::unique_ptr<juce::StreamingSocket> listener;
     std::unique_ptr<Acceptor> acceptor;
     std::unique_ptr<Sender> sender;
+    /* each new connection on its own worker: a browser opens spare connections that send nothing for a while,
+       and one of them must not hold up the page or the WebSocket behind it */
+    std::unique_ptr<juce::ThreadPool> pool;
+    std::atomic<bool> accepting{ false };
     std::atomic<int> port{ 0 }, numClients{ 0 };
 
     std::mutex clientLock;

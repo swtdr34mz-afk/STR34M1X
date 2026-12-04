@@ -62,7 +62,11 @@ public:
         while (!threadShouldExit()) {
             auto *s = link.listener ? link.listener->waitForNextConnection() : nullptr;
             if (s == nullptr) { if (threadShouldExit()) break; wait(50); continue; }
-            link.handleNew(std::unique_ptr<juce::StreamingSocket>(s));
+            if (link.pool == nullptr || link.pool->getNumJobs() >= 24) { delete s; continue; }   /* far too many at once */
+            /* the holder owns the socket; if the job never runs (stop), the socket is closed with it */
+            auto holder = std::make_shared<std::unique_ptr<juce::StreamingSocket>>(s);
+            auto *l = &link;
+            link.pool->addJob([l, holder] { if (l->accepting.load()) l->handleNew(std::move(*holder)); });
         }
     }
     PhoneLink &link;
@@ -88,6 +92,8 @@ bool PhoneLink::start()
         if (listener->createListener(tryPort)) { p = tryPort; break; }
     if (p == 0) { listener.reset(); return false; }
     port.store(p);
+    pool = std::make_unique<juce::ThreadPool>(juce::ThreadPoolOptions{}.withThreadName("STR34M1X conn").withNumberOfThreads(6));
+    accepting.store(true);
     acceptor = std::make_unique<Acceptor>(*this);
     sender = std::make_unique<Sender>(*this);
     acceptor->startThread();
@@ -100,9 +106,11 @@ void PhoneLink::stop()
     if (acceptor) acceptor->signalThreadShouldExit();
     if (sender) sender->signalThreadShouldExit();
     if (listener) listener->close();                         /* (wakes the acceptor) */
+    accepting.store(false);
     if (acceptor) acceptor->stopThread(3000);
     if (sender) sender->stopThread(3000);
-    acceptor.reset(); sender.reset();
+    if (pool) pool->removeAllJobs(true, 4000);
+    acceptor.reset(); sender.reset(); pool.reset();
     {
         std::lock_guard<std::mutex> g(clientLock);
         for (auto &c : clients) c->socket->close();
@@ -249,7 +257,7 @@ void PhoneLink::handleNew(std::unique_ptr<juce::StreamingSocket> s)
     juce::MemoryBlock req;
     char buf[2048];
     auto t0 = juce::Time::getMillisecondCounter();
-    while (req.getSize() < 8192 && juce::Time::getMillisecondCounter() - t0 < 3000) {
+    while (req.getSize() < 8192 && juce::Time::getMillisecondCounter() - t0 < 4000 && accepting.load()) {
         if (s->waitUntilReady(true, 200) != 1) continue;
         int got = s->read(buf, (int)sizeof buf, false);
         if (got <= 0) return;
@@ -273,7 +281,7 @@ void PhoneLink::handleNew(std::unique_ptr<juce::StreamingSocket> s)
                             "Sec-WebSocket-Accept: " + phoneLinkAcceptKey(key) + "\r\n\r\n";
         if (!writeAll(*s, resp.toRawUTF8(), (int)resp.getNumBytesAsUTF8())) return;
         std::lock_guard<std::mutex> g(clientLock);
-        if (clients.size() >= 8) { s->close(); return; }
+        if (!accepting.load() || clients.size() >= 8) { s->close(); return; }
         auto c = std::make_unique<Client>();
         c->socket = std::move(s);
         clients.push_back(std::move(c));
