@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.1.2
 - The phone connects at once: spare connections the phone's browser opens no longer hold up the page and the stream, so no more reconnecting 2–3 times.
 
 ## 0.1.1
