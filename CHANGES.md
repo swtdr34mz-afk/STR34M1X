@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.1.3
 - Connects on the first go: the QR code now shows the address of the network card the computer really uses, not one of a virtual card (VirtualBox, VPN, Hyper-V ...) - no more pressing NET first.
 
 ## 0.1.2
