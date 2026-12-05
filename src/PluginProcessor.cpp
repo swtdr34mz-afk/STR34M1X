@@ -304,7 +304,11 @@ void PkProcessor::getStateInformation(juce::MemoryBlock &dest)
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("link", linkWanted ? 1 : 0);
-    xml->setAttribute("address", addressIndex.load());
+    {   /* the chosen address itself (an index points elsewhere once a network card comes or goes) */
+        auto a = link.addresses();
+        int i = addressIndex.load();
+        if (i > 0 && i < a.size()) xml->setAttribute("addressIp", a[i]);
+    }
     xml->setAttribute("reference", refPath);
     auto *ns = xml->createNewChildElement("NOTES");
     for (auto &n : notes) { auto *e = ns->createNewChildElement("NOTE"); e->setAttribute("t", n.seconds); e->setAttribute("text", n.text); }
@@ -318,7 +322,10 @@ void PkProcessor::setStateInformation(const void *data, int size)
     double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
     uiScale.store(v > 0.0 ? (float)juce::jlimit(0.35, 1.5, v) : -1.0f);
     if (xml->getIntAttribute("link", 0)) linkWanted = true;            /* (the timer starts it) */
-    addressIndex.store(xml->getIntAttribute("address", 0));
+    {   /* the address chosen with NET, if this computer still has it; else the real network card (first) */
+        auto ip = xml->getStringAttribute("addressIp");
+        addressIndex.store(ip.isEmpty() ? 0 : juce::jmax(0, link.addresses().indexOf(ip)));
+    }
     auto rp = xml->getStringAttribute("reference");
     if (rp.isNotEmpty() && rp != refPath) { refPath = rp; refReady.store(false); }
     notes.clear();

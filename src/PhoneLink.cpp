@@ -6,8 +6,12 @@
 #include <algorithm>
 #if JUCE_WINDOWS
  #include <winsock2.h>
+ #include <ws2tcpip.h>
 #else
  #include <sys/socket.h>
+ #include <netinet/in.h>
+ #include <arpa/inet.h>
+ #include <unistd.h>
  #include <cerrno>
 #endif
 
@@ -124,20 +128,56 @@ void PhoneLink::stop()
 static int rank(const juce::IPAddress &a)
 {
     auto s = a.toString();
-    if (s.startsWith("192.168.")) return 0;
-    if (s.startsWith("10.")) return 1;
-    if (s.startsWith("172.")) { int b = s.fromFirstOccurrenceOf(".", false, false).getIntValue(); if (b >= 16 && b <= 31) return 2; }
     if (s.startsWith("127.") || s.startsWith("169.254.") || s.startsWith("0.")) return 9;
+    if (s.startsWith("192.168.") || s.startsWith("10.")) return 0;
+    if (s.startsWith("172.")) { int b = s.fromFirstOccurrenceOf(".", false, false).getIntValue(); if (b >= 16 && b <= 31) return 0; }
     return 3;
+}
+/* the address of the network card the computer really uses (the one with the default route): a UDP socket is
+   "connected" to an outside address - nothing is sent - and asked which own address it would use. Virtual cards
+   (VirtualBox, VMware, Hyper-V, WSL, VPN) also have 192.168.x / 172.x addresses, but no route to the outside. */
+static juce::String routedAddress()
+{
+    juce::String out;
+   #if JUCE_WINDOWS
+    WSADATA wsa; if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return out;
+    SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s != INVALID_SOCKET) {
+   #else
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s >= 0) {
+   #endif
+        sockaddr_in to{}; to.sin_family = AF_INET; to.sin_port = htons(53);
+        inet_pton(AF_INET, "8.8.8.8", &to.sin_addr);
+        if (connect(s, (sockaddr *)&to, sizeof to) == 0) {
+            sockaddr_in me{}; socklen_t len = sizeof me;
+            char buf[INET_ADDRSTRLEN] = {};
+            if (getsockname(s, (sockaddr *)&me, &len) == 0 && inet_ntop(AF_INET, &me.sin_addr, buf, sizeof buf)) out = buf;
+        }
+   #if JUCE_WINDOWS
+        closesocket(s);
+    }
+    WSACleanup();
+   #else
+        close(s);
+    }
+   #endif
+    return out;
 }
 juce::StringArray PhoneLink::addresses() const
 {
     if (auto *fake = std::getenv("STR34M1X_ADDRESS")) return juce::StringArray(fake);   /* (the panel's pictures) */
     juce::Array<juce::IPAddress> all;
     juce::IPAddress::findAllAddresses(all, false);
+    const auto routed = routedAddress();
     std::vector<std::pair<int, juce::String>> v;
-    for (auto &a : all) { int r = rank(a); if (r < 9) v.push_back({ r, a.toString() }); }
-    std::stable_sort(v.begin(), v.end(), [](auto &x, auto &y) { return x.first < y.first; });
+    for (auto &a : all) {
+        int r = rank(a);
+        if (r >= 9) continue;
+        if (a.toString() == routed) r = -1;                     /* the real network card first */
+        v.push_back({ r, a.toString() });
+    }
+    std::stable_sort(v.begin(), v.end(), [](auto &x, auto &y) { return x.first < y.first; });   /* else the system's order */
     juce::StringArray out;
     for (auto &p : v) out.addIfNotAlreadyThere(p.second);
     return out;
