@@ -8,6 +8,9 @@ Discord post follow.
 
 ## Unreleased
 
+<!-- no-announce -->
+- Mac installer: the VST3 now goes into /Library/Audio/Plug-Ins/VST3/SWTDR34MZ (same as P0RT4L); an older copy right in VST3 is removed, so the DAW does not list it twice.
+
 ## 0.1.3
 - Connects on the first go: the QR code now shows the address of the network card the computer really uses, not one of a virtual card (VirtualBox, VPN, Hyper-V ...) - no more pressing NET first.
 
