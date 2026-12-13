@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New look: dark glass panel with glowing dot-matrix text, ring knobs and a lit loudness arc, the same style as C0PYC4T and HERZRASEN. [minor]
 
 ## 0.1.5
 - Fixed: old hover-tip texts could stay on screen over the panel after the tip faded out (Windows, e.g. Studio One) until the window was resized. <!-- no-announce -->
