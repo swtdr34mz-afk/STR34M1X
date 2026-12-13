@@ -5,6 +5,7 @@
 #include "Art.h"
 #include "Metal.h"
 #include "qrcodegen.hpp"
+#include "SwtdGlass.h"
 #include <cmath>
 
 using namespace pk_ui;
@@ -17,8 +18,10 @@ using juce::Colour;
 namespace {
 constexpr float PI = 3.14159265f;
 /* STR34M1X's own colours (each SWTD AUDIO tool has its own): an ON AIR lamp's orange on warm graphite, amber displays */
-const Colour CYAN(0xffff6a3d), TEXT(0xfff2ebe4), MUTED(0xff9a8f86), RED(0xffff3a2a), AMBER(0xffff3a2a), FACE(0xff1b1a18),
-    LIT(0xffffd9b0), DOT_OFF(0xff1f0d06), GLASS_A(0xff160803), GLASS_B(0xff060201), LADDER(0xffffc04d);
+/* (since 1.0: the SWTD AUDIO glass look, SwtdGlass.h - dark glass, lit cyan and violet lines, dot-matrix titles) */
+namespace gl = swtd::glass;
+const Colour CYAN = gl::CYAN, VIOLET = gl::VIOLET, TEXT = gl::TEXT, MUTED = gl::DIM, RED = gl::RED, AMBER = gl::AMBER, FACE(0xff121418),
+    LIT = gl::CYAN, DOT_OFF(0xff0b0d10), GLASS_A(0xff0e1014), GLASS_B(0xff07080a), LADDER = gl::CYAN;
 constexpr float ART = 2.0f;
 const juce::Rectangle<float> ENC(28, 22, 1444, 916);
 constexpr float BEVEL = 14.0f, ENC_R = 36.0f;
@@ -131,27 +134,12 @@ float Knob::diameter() const { return kind == MAIN ? 62.0f : kind == BIG ? 82.0f
 
 void Knob::paint(juce::Graphics &g)
 {
-    const float R = diameter() * 0.5f, Hk = 0.62f * R;
-    auto img = sr_metal::knob(R, (int)(variant & 0x7fff), wear, FACE, ART);
-    g.setOpacity(1.0f);
-    g.drawImage(img, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
-    const float cxx = R + 14.0f, cyy = R + Hk * 0.5f + 6.0f - Hk * 0.5f;
-    float norm = value() / std::max(0.001f, hi());
-    float a = -0.75f * PI + 1.5f * PI * norm;
-    float s = std::sin(a), co = -std::cos(a);
-    float w = juce::jmax(1.6f, R * 0.085f);
-    P2 p0(cxx + s * R * 0.2f, cyy + co * R * 0.2f), p1(cxx + s * R * 0.78f, cyy + co * R * 0.78f);
-    g.setColour(Colour(0xe0000000)); g.drawLine(p0.x, p0.y - 0.5f, p1.x, p1.y - 0.5f, w + 1.2f);
-    g.setColour(Colour(0x30ffffff)); g.drawLine(p0.x, p0.y + 0.8f, p1.x, p1.y + 0.8f, w * 0.6f);
-    Colour paintC = TEXT.interpolatedWith(Colour(0xffbcd4d6), wear * 0.5f);
-    juce::Random rnd((juce::int64)variant);
-    const int segs = 8;
-    for (int i = 0; i < segs; i++) {
-        float t0 = (float)i / segs, t1 = (float)(i + 1) / segs;
-        float worn = wear * rnd.nextFloat();
-        g.setColour(paintC.withAlpha(juce::jlimit(0.25f, 1.0f, 0.97f - worn * 0.75f)));
-        g.drawLine(p0.x + (p1.x - p0.x) * t0, p0.y + (p1.y - p0.y) * t0, p0.x + (p1.x - p0.x) * t1, p0.y + (p1.y - p0.y) * t1, w * 0.72f);
-    }
+    const float R = diameter() * 0.5f;
+    const float norm = value() / std::max(0.001f, hi());
+    const bool over = isMouseOver();
+    gl::ringKnob(g, juce::Rectangle<float>(2.0f * R, 2.0f * R).withCentre({R + 14.0f, R + 6.0f}), norm, over ? CYAN.brighter(0.25f) : CYAN);
+    (void)variant;
+    (void)wear;
 }
 void Knob::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }
 void Knob::mouseDrag(const juce::MouseEvent &e)
@@ -179,9 +167,20 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 /* ----------------------------------------------------------------------------------- toggle --- */
 void Toggle::paint(juce::Graphics &g)
 {
-    auto img = sr_metal::toggle(value() > 0.5f ? 1 : 0, 2, variant, FACE, ART * K);
-    g.setOpacity(1.0f);
-    g.drawImage(img, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+    /* a lit slot: the lit half is where the switch is (up or down) */
+    auto r = juce::Rectangle<float>(18.0f * K, 40.0f * K).withCentre(getLocalBounds().toFloat().getCentre());
+    juce::Path box;
+    box.addRoundedRectangle(r, 5.0f * K);
+    g.setColour(CYAN.withAlpha(0.05f));
+    g.fillPath(box);
+    gl::glowStroke(g, box, CYAN.withAlpha(0.55f), 1.1f);
+    const bool up = value() <= 0.5f;
+    auto knobR = (up ? r.removeFromTop(r.getHeight() * 0.5f) : r.removeFromBottom(r.getHeight() * 0.5f)).reduced(3.0f * K);
+    g.setColour(VIOLET.withAlpha(0.2f));
+    g.fillRoundedRectangle(knobR.expanded(2.0f), 4.0f * K);
+    g.setColour(VIOLET.withAlpha(0.95f));
+    g.fillRoundedRectangle(knobR, 3.0f * K);
+    (void)variant;
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
@@ -194,11 +193,12 @@ void Toggle::mouseDown(const juce::MouseEvent &e)
 void HwButton::paint(juce::Graphics &g)
 {
     auto c = getLocalBounds().toFloat().getCentre();
-    float size = capD + 18.0f;
-    auto img = sr_art::buttonCap(capD, getPosition().toFloat() + c, variant, ART);
-    auto r = juce::Rectangle<float>(c.x - size * 0.5f, c.y - size * 0.5f + (down ? 0.7f : 0.0f), size, size);
-    g.setOpacity(1.0f); g.drawImage(img, r, juce::RectanglePlacement::stretchToFit);
-    if (down) { g.setColour(Colour(0x30000000)); g.fillEllipse(c.x - capD * 0.5f, c.y - capD * 0.5f + 0.7f, capD, capD); }
+    juce::Path ring;
+    ring.addEllipse(juce::Rectangle<float>(capD, capD).withCentre(c));
+    g.setColour(CYAN.withAlpha(down ? 0.35f : (isMouseOver() ? 0.12f : 0.05f)));
+    g.fillPath(ring);
+    gl::glowStroke(g, ring, CYAN.withAlpha(down ? 1.0f : 0.6f), down ? 1.8f : 1.2f);
+    (void)variant;
 }
 void HwButton::mouseDown(const juce::MouseEvent &) { down = true; repaint(); if (onPress) onPress(); }
 void HwButton::mouseUp(const juce::MouseEvent &) { down = false; repaint(); }
@@ -213,10 +213,8 @@ void Display::set(const juce::StringArray &lines)
 void Display::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
-    g.setColour(Colour(0xff010202)); g.fillRoundedRectangle(r, 3.0f);
+    g.setColour(gl::CARD); g.fillRoundedRectangle(r, 5.0f);
     auto in = r.reduced(4.0f);
-    juce::ColourGradient gl(GLASS_A, in.getX(), in.getY(), GLASS_B, in.getRight(), in.getBottom(), false);
-    g.setGradientFill(gl); g.fillRoundedRectangle(in, 2.0f);
     float pitch = std::min((in.getWidth() - 12.0f) / (float)(cols * 6 - 1), (in.getHeight() - 12.0f) / (float)(rows * 8 - 1));
     float ox = in.getX() + (in.getWidth() - pitch * (float)(cols * 6 - 1)) * 0.5f;
     float oy = in.getY() + (in.getHeight() - pitch * (float)(rows * 8 - 1)) * 0.5f;
@@ -231,10 +229,10 @@ void Display::paint(juce::Graphics &g)
                     bool on = gl7 && ((gl7[y] >> (4 - x)) & 1);
                     float px = ox + pitch * (float)(ch * 6 + x), py = oy + pitch * (float)(line * 8 + y);
                     if (on) {
-                        g.setColour(CYAN.withAlpha(0.15f)); g.fillEllipse(px - dot * 0.5f, py - dot * 0.5f, dot * 2.0f, dot * 2.0f);
-                        g.setColour(LIT); g.fillEllipse(px, py, dot, dot);
+                        g.setColour(CYAN.withAlpha(0.16f)); g.fillRect(px - dot * 0.3f, py - dot * 0.3f, dot * 1.6f, dot * 1.6f);
+                        g.setColour(CYAN.withAlpha(0.95f)); g.fillRect(px, py, dot, dot);
                     } else {
-                        g.setColour(DOT_OFF); g.fillEllipse(px, py, dot, dot);
+                        g.setColour(CYAN.withAlpha(0.045f)); g.fillRect(px, py, dot, dot);
                     }
                 }
         }
@@ -301,12 +299,34 @@ void QrScreen::paint(juce::Graphics &g)
 /* ---------------------------------------------------------------------------------- the meter --- */
 void Meter::paint(juce::Graphics &g)
 {
-    auto r = getLocalBounds().toFloat();
-    if (!face.isValid() || face.getWidth() != (int)std::ceil(r.getWidth() * ART))
-        face = sr_art::vuFaceLU(r.getWidth(), r.getHeight(), ART, 0x7A11u);
-    g.setOpacity(1.0f); g.drawImage(face, r, juce::RectanglePlacement::stretchToFit);
-    sr_art::vuNeedle(g, r, sr_art::luPos(lu));
-    sr_art::vuGlass(g, r, 0x51A5u);
+    /* the loudness against the platform's target: a lit arc (0 LU = the target, its mark in violet), the number large */
+    auto r = getLocalBounds().toFloat().reduced(6.0f);
+    g.setColour(gl::CARD);
+    g.fillRoundedRectangle(r, 6.0f);
+    const float pos = juce::jlimit(0.0f, 1.0f, sr_art::luPos(lu) / sr_art::luPos(4.0f));
+    const auto c = juce::Point<float>(r.getCentreX(), r.getBottom() - 18.0f);
+    const float R = juce::jmin(r.getWidth() * 0.44f, r.getHeight() - 30.0f), a0 = -1.15f, a1 = 1.15f;
+    juce::Path track, lit;
+    track.addCentredArc(c.x, c.y, R, R, 0.0f, a0, a1, true);
+    g.setColour(CYAN.withAlpha(0.09f));
+    g.strokePath(track, juce::PathStrokeType(14.0f));
+    const bool hot = lu > 0.5f;
+    lit.addCentredArc(c.x, c.y, R, R, 0.0f, a0, a0 + (a1 - a0) * pos, true);
+    g.setColour((hot ? AMBER : CYAN).withAlpha(0.18f));
+    g.strokePath(lit, juce::PathStrokeType(20.0f));
+    g.setColour((hot ? AMBER : CYAN).withAlpha(0.92f));
+    g.strokePath(lit, juce::PathStrokeType(12.0f));
+    const float tgt = a0 + (a1 - a0) * (sr_art::luPos(0.0f) / sr_art::luPos(4.0f));
+    g.setColour(VIOLET);
+    g.drawLine(juce::Line<float>(c.getPointOnCircumference(R - 14.0f, tgt), c.getPointOnCircumference(R + 14.0f, tgt)), 3.0f);
+    for (int d : {-20, -10, -5, 0, 3}) {
+        const float a = a0 + (a1 - a0) * (sr_art::luPos((float)d) / sr_art::luPos(4.0f));
+        gl::dotText(g, juce::String(d > 0 ? "+" : "") + juce::String(d), juce::Rectangle<float>(40.0f, 14.0f).withCentre(c.getPointOnCircumference(R + 26.0f, a)), 9.0f,
+                    d == 0 ? VIOLET : MUTED);
+    }
+    gl::dotText(g, lu < -60.0f ? juce::String("-") : juce::String(lu, 1), juce::Rectangle<float>(R * 1.2f, 36.0f).withCentre({c.x, c.y - 26.0f}), 28.0f,
+                hot ? AMBER : CYAN);
+    gl::dotText(g, "LU", juce::Rectangle<float>(60.0f, 14.0f).withCentre({c.x, c.y + 2.0f}), 10.0f, MUTED);
 }
 
 /* ---------------------------------------------------------------------------------- the ladder --- */
@@ -317,16 +337,14 @@ void Ladder::paint(juce::Graphics &g)
     for (int i = 0; i < N; i++) {
         float x = x0 + pitch * (float)i, step = (float)(i + 1) / (float)N;
         bool on = v >= step - 0.05f;
-        Colour col = step > warn + 0.01f ? AMBER : LADDER;
+        Colour col = step > warn + 0.01f ? AMBER : CYAN;
         juce::Rectangle<float> led(x - w * 0.5f, cy - h * 0.5f, w, h);
-        if (on)
-            for (int k = 4; k >= 1; k--) { g.setColour(col.withAlpha(0.07f)); g.fillRoundedRectangle(led.expanded((float)k * 2.2f), 3.0f + (float)k); }
-        Colour off = col.withMultipliedBrightness(0.22f).withMultipliedSaturation(0.8f);
-        juce::ColourGradient lg(on ? Colour(0xffeaffff).interpolatedWith(col, 0.35f) : off.brighter(0.2f), led.getCentreX(), led.getY() + 3,
-                                on ? col : off.darker(0.5f), led.getCentreX(), led.getBottom(), false);
-        g.setGradientFill(lg); g.fillRoundedRectangle(led, 1.6f);
-        g.setColour(Colour(0x50ffffff)); g.fillRoundedRectangle(led.withHeight(h * 0.3f).reduced(1.5f, 1.0f), 1.0f);
-        g.setColour(Colour(0xc0000000)); g.drawRoundedRectangle(led.expanded(0.8f), 2.0f, 1.0f);
+        if (on) {
+            g.setColour(col.withAlpha(0.16f));
+            g.fillRoundedRectangle(led.expanded(2.5f), 3.0f);
+        }
+        g.setColour(col.withAlpha(on ? 0.95f : 0.09f));
+        g.fillRoundedRectangle(led, 2.0f);
     }
 }
 
@@ -334,19 +352,13 @@ void Ladder::paint(juce::Graphics &g)
 void Light::paint(juce::Graphics &g)
 {
     auto c = getLocalBounds().toFloat().getCentre();
-    float v = juce::jmax(0.0f, shown);
-    Colour col = v > 1.0f ? RED : colour;
-    float r = radius;
-    g.setColour(Colour(0x80000000)); g.fillEllipse(c.x - r * 1.75f + 1.5f, c.y - r * 1.75f + 2.5f, r * 3.5f, r * 3.5f);
-    juce::ColourGradient bz(Colour(0xffe9ecee), c.x - r, c.y - r * 1.4f, Colour(0xff2d3033), c.x + r, c.y + r * 1.4f, false);
-    bz.addColour(0.5, Colour(0xff8a8e92));
-    g.setGradientFill(bz); g.fillEllipse(c.x - r * 1.7f, c.y - r * 1.7f, r * 3.4f, r * 3.4f);
-    g.setColour(Colour(0xff080909)); g.fillEllipse(c.x - r * 1.18f, c.y - r * 1.18f, r * 2.36f, r * 2.36f);
-    sr_art::led(g, c, r, juce::jmin(1.0f, v), col);
-    if (v > 0.02f) {
-        juce::ColourGradient glow(col.withAlpha(0.22f * juce::jmin(1.0f, v)), c.x, c.y, col.withAlpha(0.0f), c.x + r * 5.5f, c.y, true);
-        g.setGradientFill(glow); g.fillEllipse(c.x - r * 5.5f, c.y - r * 5.5f, r * 11.0f, r * 11.0f);
-    }
+    float v = juce::jlimit(0.0f, 1.0f, juce::jmax(0.0f, shown));
+    Colour col = shown > 1.0f ? RED : colour;
+    const float r = radius;
+    g.setColour(col.withAlpha(0.10f + 0.10f * v));
+    g.fillEllipse(juce::Rectangle<float>(r * 3.2f, r * 3.2f).withCentre(c));
+    g.setColour(col.withAlpha(0.12f + 0.83f * v));
+    g.fillEllipse(juce::Rectangle<float>(r * 1.8f, r * 1.8f).withCentre(c));
 }
 
 void Line::paint(juce::Graphics &g)
@@ -359,10 +371,8 @@ void Line::paint(juce::Graphics &g)
 void NotesView::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat();
-    g.setColour(Colour(0xff010202)); g.fillRoundedRectangle(r, 4.0f);
+    g.setColour(gl::CARD); g.fillRoundedRectangle(r, 5.0f);
     auto in = r.reduced(4.0f);
-    juce::ColourGradient gl(GLASS_A, in.getX(), in.getY(), GLASS_B, in.getRight(), in.getBottom(), false);
-    g.setGradientFill(gl); g.fillRoundedRectangle(in, 3.0f);
     auto &F = Fonts::get();
     const float lh = (in.getHeight() - 12.0f) / (float)ROWS;
     if (lines.empty()) {
@@ -375,7 +385,7 @@ void NotesView::paint(juce::Graphics &g)
         float y = in.getY() + 6.0f + lh * (float)(i - first);
         g.setFont(F.code(16.0f)); g.setColour(CYAN.withAlpha(0.9f));
         g.drawText(lines[(size_t)i].first, juce::Rectangle<float>(in.getX() + 14, y, 90, lh), juce::Justification::centredLeft);
-        g.setColour(LIT);
+        g.setColour(TEXT);
         g.drawText(lines[(size_t)i].second, juce::Rectangle<float>(in.getX() + 110, y, in.getWidth() - 124, lh), juce::Justification::centredLeft, true);
     }
     juce::Path refl;
@@ -447,10 +457,11 @@ Toggle *Panel::toggle(int pr, P2 c, float k, const juce::String &label, const ju
     owned.emplace_back(t); controls.push_back(t); addAndMakeVisible(t);
     t->setBounds(juce::Rectangle<float>(c.x - 20.0f * k, c.y - 27.0f * k, 40.0f * k, 54.0f * k).toNearestInt());
     placed.push_back({ "toggle " + label, juce::Rectangle<float>(c.x - 13.0f * k, c.y - 22.0f * k, 26.0f * k, 44.0f * k) });
-    print(label, { c.x - 44, c.y - 22.0f * k - 26, 88, 20 }, 16.5f, 1, TEXT);
+    const float lw = label.length() > 6 ? 112.0f : 88.0f;
+    print(label, { c.x - lw / 2, c.y - 22.0f * k - 26, lw, 20 }, label.length() > 6 ? 13.5f : 16.5f, 1, TEXT);
     labels[t] = label;
     auto &F = Fonts::get();
-    auto wd = [&](const juce::String &w) { return juce::GlyphArrangement::getStringWidth(F.code(14.0f), w) + 6.0f; };
+    auto wd = [&](const juce::String &w) { return juce::GlyphArrangement::getStringWidth(F.code(14.0f), w) + 24.0f; };
     words.push_back({ up, { c.x + 14.0f * k, c.y - 14.0f * k - 8, wd(up), 16 }, juce::Justification::centredLeft });
     words.push_back({ down, { c.x + 14.0f * k, c.y + 14.0f * k - 8, wd(down), 16 }, juce::Justification::centredLeft });
     placed.push_back({ "word " + up, words[words.size() - 2].r });
@@ -678,138 +689,73 @@ void Panel::timerCallback()
 /* ------------------------------------------------------------------------ the static picture --- */
 void Panel::paintBackground(juce::Graphics &g)
 {
-    using namespace sr_art;
     auto &F = Fonts::get();
-    /* the desk under it: dark, a little texture */
-    g.fillAll(Colour(0xff0a0b0b));
+    /* the glass (SwtdGlass.h): dark, a little lighter in the middle, a faint sheen */
+    gl::background(g, {0.0f, 0.0f, (float)W, (float)H});
+    /* the name: STR in cyan, 34 in violet, M1X in cyan, dots like the displays; what it is below */
     {
-        juce::Random r(0xDE5Cu);
-        for (int i = 0; i < 2600; i++) {
-            g.setColour(Colour(0xff1b1d1e).withAlpha(0.25f + 0.4f * r.nextFloat()));
-            g.fillEllipse(r.nextFloat() * W, r.nextFloat() * H, 0.6f + r.nextFloat() * 1.4f, 0.6f + r.nextFloat());
+        const float h = 58.0f;
+        float x = 62.0f;
+        for (auto part : {std::pair<const char *, Colour>{"STR", CYAN}, {"34", VIOLET}, {"M1X", CYAN}}) {
+            const float w = gl::dotWidth(part.first, h);
+            gl::dotText(g, part.first, {x, 58.0f, w + 2.0f, 70.0f}, h, part.second, juce::Justification::centredLeft);
+            x += w + h / 8.2f * 6.0f;
         }
+        gl::dotText(g, "MIX TO PHONE // CAR CHECK // PLATFORM PREVIEW // V" + juce::String(JucePlugin_VersionString), {64.0f, 140.0f, 760.0f, 16.0f}, 12.0f, MUTED,
+                    juce::Justification::centredLeft);
     }
-    for (int i = 0; i < 16; i++) {
-        float t = (float)i / 15.0f;
-        g.setColour(Colour::fromFloatRGBA(0, 0, 0, 0.09f * (1.0f - t)));
-        g.fillRoundedRectangle(ENC.translated(4.0f + 10.0f * t, 8.0f + 14.0f * t).expanded(2.0f + 14.0f * t), ENC_R + 14.0f * t);
-    }
-    /* the face: matte black powder coat; fingerprints where hands go (round the buttons, the knobs) */
-    {
-        std::vector<sr_art::Print> pr = { { { 268 - ENC.getX(), 640 - ENC.getY() }, 10.0f, 0.4f, 31 }, { { 1300 - ENC.getX(), 412 - ENC.getY() }, 10.0f, -0.7f, 32 },
-                                          { { 150 - ENC.getX(), 820 - ENC.getY() }, 9.0f, 0.9f, 33 }, { { 1410 - ENC.getX(), 860 - ENC.getY() }, 9.5f, -0.3f, 34 },
-                                          { { 960 - ENC.getX(), 200 - ENC.getY() }, 8.5f, 1.2f, 35 }, { { 620 - ENC.getX(), 650 - ENC.getY() }, 8.0f, 0.2f, 36 } };
-        auto face = powderCoat((int)ENC.getWidth(), (int)ENC.getHeight(), ART, FACE, 0xB1ADu, ENC.getX(), ENC.getY(), pr, 0.45f);
-        juce::Graphics::ScopedSaveState ss(g);
-        juce::Path clip; clip.addRoundedRectangle(ENC, ENC_R);
-        g.reduceClipRegion(clip);
-        g.setOpacity(1.0f); g.drawImage(face, ENC, juce::RectanglePlacement::stretchToFit);
-        for (int i = 0; i < (int)BEVEL; i++) {
-            float t = (float)i / BEVEL, k = 1.0f - t;
-            auto r = ENC.reduced((float)i + 0.5f);
-            juce::ColourGradient eg(Colour::fromFloatRGBA(1, 1, 1, 0.10f * k * k), r.getX(), r.getY(), Colour::fromFloatRGBA(0, 0, 0, 0.34f * k), r.getRight(), r.getBottom(), false);
-            eg.addColour(0.45, Colour::fromFloatRGBA(1, 1, 1, 0.015f * k));
-            eg.addColour(0.55, Colour::fromFloatRGBA(0, 0, 0, 0.06f * k));
-            g.setGradientFill(eg);
-            g.drawRoundedRectangle(r, juce::jmax(4.0f, ENC_R - (float)i), 1.1f);
-        }
-        juce::ColourGradient spot(Colour(0x38ffffff), 220, 34, Colour(0x00ffffff), 460, 34, true);
-        g.setGradientFill(spot);
-        g.drawRoundedRectangle(ENC.reduced(3.0f), ENC_R - 3.0f, 2.2f);
-        g.setColour(Colour(0x22ffffff)); g.drawRoundedRectangle(ENC.reduced(BEVEL + 0.5f), ENC_R - BEVEL, 0.8f);
-        scratches(g, ENC.reduced(BEVEL), 0x5C7Eu, Colour(0x26ffffff), Colour(0x30000000));
-        /* a few chips on the front edge where it was carried around: bare metal */
-        juce::Random r(0xC41Cu);
-        for (int i = 0; i < 7; i++) {
-            float x = ENC.getX() + 80.0f + r.nextFloat() * (ENC.getWidth() - 160.0f), y = ENC.getBottom() - 2.0f - r.nextFloat() * 8.0f;
-            float w = 1.5f + 5.0f * r.nextFloat(), h = 1.0f + 2.5f * r.nextFloat();
-            g.setColour(Colour(0xffa9adb0).withAlpha(0.55f + 0.35f * r.nextFloat())); g.fillEllipse(x, y, w, h);
-            g.setColour(Colour(0x90000000)); g.fillEllipse(x + 0.6f, y + h * 0.5f, w, h * 0.6f);
-        }
-    }
-    g.setColour(Colour(0xff000000)); g.drawRoundedRectangle(ENC.expanded(0.5f), ENC_R, 1.2f);
-    /* the print: the logo's cloud, the name (its 3 in cyan), what it is */
-    {
-        auto logo = logoPrint();
-        if (logo.isValid()) { g.setOpacity(0.95f); g.drawImage(logo, { 62, 46, 106, 106 }, juce::RectanglePlacement::stretchToFit); g.setOpacity(1.0f); }
-        auto big = F.heavy(84.0f);
-        float x = 184;
-        for (auto part : { std::pair<const char *, Colour>{ "STR", TEXT }, { "34", CYAN }, { "M1X", TEXT } }) {
-            g.setFont(big); g.setColour(part.second);
-            float w = juce::GlyphArrangement::getStringWidth(big, part.first);
-            g.drawText(part.first, juce::Rectangle<float>(x, 50, w + 10, 86), juce::Justification::centredLeft);
-            x += w + 2;
-        }
-        g.setFont(F.code(16.0f)); g.setColour(CYAN.withAlpha(0.85f));
-        g.drawText("MIX TO PHONE // CAR CHECK // PLATFORM PREVIEW // V" + juce::String(JucePlugin_VersionString),
-                   juce::Rectangle<float>(188, 134, 760, 22), juce::Justification::centredLeft);
-    }
-    /* the windows: black bezels set into the face (the display, the meter, the readout, the code, the notes) */
-    auto bezel = [&](juce::Rectangle<float> r, float e) {
-        r = r.expanded(e);
-        g.setColour(Colour(0x90000000)); g.fillRoundedRectangle(r.translated(1.5f, 2.5f), 6.0f);
-        juce::ColourGradient bz(Colour(0xff2c2f31), r.getX(), r.getY(), Colour(0xff060707), r.getRight(), r.getBottom(), false);
-        g.setGradientFill(bz); g.fillRoundedRectangle(r, 6.0f);
-        g.setColour(Colour(0x40ffffff)); g.drawRoundedRectangle(r.reduced(0.6f), 6.0f, 0.8f);
+    /* the windows: a faint lit outline round each */
+    auto window = [&](juce::Rectangle<float> r, float e) {
+        juce::Path p;
+        p.addRoundedRectangle(r.expanded(e), 7.0f);
+        gl::glowStroke(g, p, CYAN.withAlpha(0.35f), 1.0f);
     };
-    bezel(DISP_R, 9.0f); bezel(VU_R, 10.0f); bezel(READ_R, 6.0f); bezel(QR_R, 10.0f); bezel(NOTES_R, 6.0f); bezel(REFD_R, 6.0f);
-    for (auto &lr : { juce::Rectangle<float>(mid(TR_X0, TR_X1) - 90, 309, 180, 26), juce::Rectangle<float>(mid(TR_X0, TR_X1) - 90, 459, 180, 26) }) {
-        g.setColour(Colour(0xff050606)); g.fillRoundedRectangle(lr, 4.0f);
-        g.setColour(Colour(0x30ffffff)); g.drawRoundedRectangle(lr.translated(0, 0.8f), 4.0f, 0.7f);
-    }
+    window(DISP_R, 6.0f); window(VU_R, 4.0f); window(READ_R, 4.0f); window(QR_R, 8.0f); window(NOTES_R, 4.0f); window(REFD_R, 4.0f);
     /* the ladders' numbers */
-    g.setFont(F.code(12.5f)); g.setColour(MUTED.brighter(0.25f));
-    for (float y : { 344.0f, 494.0f }) {
+    for (float y : {344.0f, 494.0f}) {
         float x0 = mid(TR_X0, TR_X1) - 17.0f * 4.5f;
         for (int i = 0; i < Ladder::N; i += 3)
-            g.drawText(juce::String((i + 1) * 10), juce::Rectangle<float>(x0 + 17.0f * (float)i - 12, y, 24, 13), juce::Justification::centred);
-        g.drawText("%", juce::Rectangle<float>(x0 + 17.0f * 9.0f + 6, y, 16, 13), juce::Justification::centred);
+            gl::dotText(g, juce::String((i + 1) * 10), juce::Rectangle<float>(x0 + 17.0f * (float)i - 12, y, 24, 13), 9.0f, MUTED);
+        gl::dotText(g, "%", juce::Rectangle<float>(x0 + 17.0f * 9.0f + 6, y, 16, 13), 9.0f, MUTED);
     }
-    /* the boxes */
+    /* the sections: lit frames, their names in the top line */
     for (auto &b : boxes) {
-        auto a = b.area;
-        g.setColour(CYAN.withAlpha(0.42f));
-        float tx0 = b.tab.getX() - 3, tx1 = b.tab.getRight() + 3, rr = 8.0f;
-        juce::Path p;
-        p.startNewSubPath(tx1, a.getY());
-        p.lineTo(a.getRight() - rr, a.getY()); p.quadraticTo(a.getRight(), a.getY(), a.getRight(), a.getY() + rr);
-        p.lineTo(a.getRight(), a.getBottom() - rr); p.quadraticTo(a.getRight(), a.getBottom(), a.getRight() - rr, a.getBottom());
-        p.lineTo(a.getX() + rr, a.getBottom()); p.quadraticTo(a.getX(), a.getBottom(), a.getX(), a.getBottom() - rr);
-        p.lineTo(a.getX(), a.getY() + rr); p.quadraticTo(a.getX(), a.getY(), a.getX() + rr, a.getY());
-        p.lineTo(tx0, a.getY());
-        g.strokePath(p, juce::PathStrokeType(1.4f));
-        g.setFont(F.heavy(19.0f)); g.setColour(CYAN);
-        g.drawText(b.name, b.tab, juce::Justification::centred);
+        gl::frame(g, b.area, b.name, CYAN, 14.0f);
         szoom::record(b.area.expanded(6.0f), b.tab);
     }
-    /* the scales round the knobs */
-    for (auto &s : scales) {
-        int n = s.count;
+    /* the scales round the knobs: short lit ticks */
+    for (auto &sc : scales) {
+        int n = sc.count;
         for (int i = 0; i < n; i++) {
             float a = -0.75f * PI + 1.5f * PI * (float)i / (float)(n - 1);
             bool major = i == 0 || i == n - 1 || i == (n - 1) / 2 || n <= 6;
-            float r0 = s.r - (major ? 5.0f : 3.0f), r1 = s.r;
-            g.setColour(TEXT.withAlpha(major ? 0.85f : 0.45f));
-            g.drawLine(s.c.x + std::sin(a) * r0, s.c.y - std::cos(a) * r0, s.c.x + std::sin(a) * r1, s.c.y - std::cos(a) * r1, major ? 1.5f : 1.0f);
+            float r0 = sc.r + 2.0f, r1 = sc.r + (major ? 7.0f : 5.0f);
+            g.setColour(CYAN.withAlpha(major ? 0.6f : 0.28f));
+            g.drawLine(sc.c.x + std::sin(a) * r0, sc.c.y - std::cos(a) * r0, sc.c.x + std::sin(a) * r1, sc.c.y - std::cos(a) * r1, major ? 1.5f : 1.0f);
         }
     }
     for (auto &w : words) {
-        g.setFont(F.code(14.0f)); g.setColour(MUTED.brighter(0.35f));
+        g.setFont(F.label(14.0f));
+        g.setColour(MUTED.brighter(0.25f));
         g.drawText(w.text, w.r, w.j);
     }
+    /* the labels: the controls' names in dots, the rest in plain text */
     for (auto &p : prints) {
-        const float h = p.h < 14.0f ? p.h * 1.12f : p.h;
-        auto r = p.r.withSizeKeepingCentre(p.r.getWidth(), p.r.getHeight() + (h - p.h) * 2.0f);
-        g.setFont(p.font == 2 ? F.code(h) : p.font == 1 ? F.heavy(h) : F.label(h));
-        g.setColour(p.c);
-        g.drawFittedText(p.text, r.toNearestInt(), p.j, 3, 0.8f);
+        if (p.font == 1)
+            gl::dotText(g, p.text.toUpperCase(), p.r, juce::jlimit(10.0f, 14.0f, p.h * 0.78f), CYAN, p.j);
+        else {
+            const float h = p.h < 14.0f ? p.h * 1.12f : p.h;
+            auto r = p.r.withSizeKeepingCentre(p.r.getWidth(), p.r.getHeight() + (h - p.h) * 2.0f);
+            g.setFont(p.font == 2 ? F.code(h) : F.label(h));
+            g.setColour(p.c == CYAN ? CYAN : MUTED.brighter(0.3f));
+            g.drawFittedText(p.text, r.toNearestInt(), p.j, 3, 0.8f);
+        }
     }
-    /* the foot of the face */
-    g.setFont(F.code(12.5f)); g.setColour(MUTED);
-    g.drawText("MIX BUS > YOUR WIFI > PHONE. NOTHING LEAVES YOUR NETWORK.", juce::Rectangle<float>(ENC.getX() + 40, 892, 620, 16), juce::Justification::centredLeft);
-    g.drawText("RIGHT CLICK ANY KNOB: MIDI LEARN", juce::Rectangle<float>(1040, 892, 260, 16), juce::Justification::centredRight);
-    g.setFont(F.heavy(15.0f)); g.setColour(CYAN.withAlpha(0.8f));
-    g.drawText("swtdr34mz", juce::Rectangle<float>(1310, 890, 120, 20), juce::Justification::centredRight);
+    /* the foot */
+    gl::dotText(g, "MIX BUS > YOUR WIFI > PHONE. NOTHING LEAVES YOUR NETWORK.", juce::Rectangle<float>(ENC.getX() + 40, 892, 620, 16), 10.0f, MUTED,
+                juce::Justification::centredLeft);
+    gl::dotText(g, "RIGHT CLICK ANY KNOB: MIDI LEARN", juce::Rectangle<float>(1000, 892, 300, 16), 10.0f, MUTED, juce::Justification::centredRight);
+    gl::dotText(g, "SWTDR34MZ", juce::Rectangle<float>(1310, 890, 120, 20), 12.0f, VIOLET, juce::Justification::centredRight);
 }
 
 static juce::Image *backgroundCache = nullptr;

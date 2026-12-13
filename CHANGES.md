@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New look: dark glass panel with glowing dot-matrix text, ring knobs and a lit loudness arc, the same style as C0PYC4T and HERZRASEN. [minor]
 
 ## 0.1.6
 - HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
