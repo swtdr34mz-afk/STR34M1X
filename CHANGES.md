@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows: no longer needs the Visual C++ runtime installed – fixes the plugin not showing up in some DAWs (e.g. Ableton Live on Windows 10). <!-- no-announce -->
 
 ## 0.2.0
 - New look: dark glass panel with glowing dot-matrix text, ring knobs and a lit loudness arc, the same style as C0PYC4T and HERZRASEN.
