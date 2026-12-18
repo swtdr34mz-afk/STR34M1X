@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (STR34M1X) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -114,9 +115,9 @@ void PkProcessor::reset() { pk_reset(engine); }
 void PkProcessor::setValue(int i, float v)
 {
     auto *p = params[(size_t)i];
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(0.0f, pk_param_max(i), v)));
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
 }
 
 void PkProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
