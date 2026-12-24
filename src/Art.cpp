@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <thread>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -134,7 +135,7 @@ Image groundMetal(int w, int h, float scale, Colour base, juce::uint32 seed, flo
                   const std::vector<juce::Rectangle<float>> &wear, const std::vector<Print> &prints)
 {
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::ARGB, W, H, false);
+    Image img = swtd::picture(Image::ARGB, W, H, false);
     const float br = base.getFloatRed() * 255, bg = base.getFloatGreen() * 255, bb = base.getFloatBlue() * 255;
     /* the grinding: lines along x, long and short, deep and shallow */
     auto streak = [seed](float fx, float fy) {
@@ -186,7 +187,7 @@ Image groundMetal(int w, int h, float scale, Colour base, juce::uint32 seed, flo
 Image powderCoat(int w, int h, float scale, Colour base, juce::uint32 seed, float ox, float oy, const std::vector<Print> &prints, float sheen)
 {
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::ARGB, W, H, false);
+    Image img = swtd::picture(Image::ARGB, W, H, false);
     const float br = base.getFloatRed() * 255, bg = base.getFloatGreen() * 255, bb = base.getFloatBlue() * 255;
     auto peel = [seed](float fx, float fy) {
         return 0.55f * vnoise(fx * 1.3f, fy * 1.3f, seed) + 0.3f * vnoise(fx * 3.1f, fy * 3.1f, seed + 11) + 0.15f * vnoise(fx * 7.3f, fy * 7.3f, seed + 17);
@@ -222,7 +223,7 @@ Image powderCoat(int w, int h, float scale, Colour base, juce::uint32 seed, floa
 Image woodCheek(int w, int h, float scale, bool right, float ox)
 {
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::ARGB, W, H, true);
+    Image img = swtd::picture(Image::ARGB, W, H, true);
     const juce::uint32 seed = right ? 0x0A11u : 0x0A12u;
     std::vector<juce::PixelARGB> px((size_t)W * (size_t)H);
     parallelRows(H, [&](int y0, int y1) {
@@ -310,8 +311,8 @@ KnobImages knob(float d, P2 at, juce::uint32 variant, float scale)
     const int S = (int)std::ceil(size * scale);
     KnobImages out;
     out.size = size;
-    out.body = Image(Image::ARGB, S, S, true);
-    out.gloss = Image(Image::ARGB, S, S, true);
+    out.body = swtd::picture(Image::ARGB, S, S, true);
+    out.gloss = swtd::picture(Image::ARGB, S, S, true);
     Lit L = litAt(at.x, at.y);
     /* the shadow on the panel: soft, away from the lamp */
     {
@@ -404,7 +405,7 @@ Image buttonCap(float d, P2 at, juce::uint32 variant, float scale)
     Rng rv(variant);
     const float size = d + 20.0f, R = d * 0.5f, C = size * 0.5f;
     const int S = (int)std::ceil(size * scale);
-    Image img(Image::ARGB, S, S, true);
+    Image img = swtd::picture(Image::ARGB, S, S, true);
     Lit L = litAt(at.x, at.y);
     {
         juce::Graphics g(img);
@@ -458,7 +459,7 @@ Image faderCap(P2 at, juce::uint32 variant, float scale)
     Rng rv(variant);
     const float W = 44, H = 34, CX = 22, CY = 15, A = 15.0f, Bh = 9.0f, RR = 2.5f;
     const int IW = (int)std::ceil(W * scale), IH = (int)std::ceil(H * scale);
-    Image img(Image::ARGB, IW, IH, true);
+    Image img = swtd::picture(Image::ARGB, IW, IH, true);
     {
         juce::Graphics g(img);
         g.addTransform(juce::AffineTransform::scale(scale));
@@ -678,7 +679,7 @@ void rearMidi(juce::Graphics &g, P2 c, float r)
 Image hammertone(int w, int h, float scale, Colour base, juce::uint32 seed, float ox, float oy, const std::vector<Print> &prints)
 {
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::ARGB, W, H, false);
+    Image img = swtd::picture(Image::ARGB, W, H, false);
     const float br = base.getFloatRed() * 255, bg = base.getFloatGreen() * 255, bb = base.getFloatBlue() * 255;
     const float cell = 9.5f;                                   /* (the craters' spacing, in panel units: a few mm) */
     /* the nearest crater: its depth and slope at a point (the paint pulled into a dimple, a rim where two meet) */
@@ -743,7 +744,7 @@ static float vuAngle(float v) { return (-0.78f + 1.56f * juce::jlimit(-0.02f, 1.
 Image vuFace(float w, float h, float scale, juce::uint32 seed)
 {
     const int W = (int)std::ceil(w * scale), H = (int)std::ceil(h * scale);
-    Image img(Image::ARGB, W, H, true);
+    Image img = swtd::picture(Image::ARGB, W, H, true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(scale));
     Rng r(seed);
@@ -802,7 +803,7 @@ float luPos(float lu) { return 0.708f * std::pow(10.0f, juce::jlimit(-24.0f, 4.0
 Image vuFaceLU(float w, float h, float scale, juce::uint32 seed)
 {
     const int W = (int)std::ceil(w * scale), H = (int)std::ceil(h * scale);
-    Image img(Image::ARGB, W, H, true);
+    Image img = swtd::picture(Image::ARGB, W, H, true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(scale));
     Rng r(seed);
@@ -1015,7 +1016,7 @@ Image footswitch(float scale, P2 at, bool down)
     if (auto it = imgCache->find(key); it != imgCache->end()) return it->second;
     const float K = 1.7f, U = 80.0f * K;                      /* (the picture: 136 x 136 units, the switch at its centre) */
     const int S = (int)std::ceil(U * scale);
-    Image img(Image::ARGB, S, S, true);
+    Image img = swtd::picture(Image::ARGB, S, S, true);
     std::vector<juce::PixelARGB> px((size_t)S * (size_t)S);
     Lit L0 = litAt(at.x, at.y);
     const float rot = 0.23f + 0.4f * hf(hash2((int)at.x, (int)at.y, 17u));
@@ -1076,7 +1077,7 @@ Image footswitch(float scale, P2 at, bool down)
     });
     copyOut(img, px, S, S);
     /* its shadow under it, away from the lamp; drawn behind */
-    Image out(Image::ARGB, S, S, true);
+    Image out = swtd::picture(Image::ARGB, S, S, true);
     {
         juce::Graphics g(out);
         g.addTransform(juce::AffineTransform::scale(scale));
@@ -1099,7 +1100,7 @@ Image footswitch(float scale, P2 at, bool down)
 Image velcro(int w, int h, float scale, juce::uint32 seed)
 {
     const int W = (int)std::lround((float)w * scale), H = (int)std::lround((float)h * scale);
-    Image img(Image::ARGB, W, H, false);
+    Image img = swtd::picture(Image::ARGB, W, H, false);
     std::vector<juce::PixelARGB> px((size_t)W * (size_t)H);
     parallelRows(H, [&](int y0, int y1) {
         for (int y = y0; y < y1; y++)

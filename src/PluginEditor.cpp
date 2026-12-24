@@ -8,6 +8,7 @@
 #include "qrcodegen.hpp"
 #include "SwtdGlass.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace pk_ui;
 using juce::Colour;
@@ -64,9 +65,9 @@ const juce::uint8 *glyph(char c)
 
 juce::Image logoPrint()
 {
-    auto src = juce::ImageFileFormat::loadFrom(BinaryData::logo_jpg, (size_t)BinaryData::logo_jpgSize);
+    auto src = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::logo_jpg, (size_t)BinaryData::logo_jpgSize));
     if (!src.isValid()) return {};
-    juce::Image out(juce::Image::ARGB, src.getWidth(), src.getHeight(), true);
+    juce::Image out = swtd::picture(juce::Image::ARGB, src.getWidth(), src.getHeight(), true);
     juce::Image::BitmapData s(src, juce::Image::BitmapData::readOnly), d(out, juce::Image::BitmapData::writeOnly);
     for (int y = 0; y < src.getHeight(); y++)
         for (int x = 0; x < src.getWidth(); x++) {
@@ -763,7 +764,7 @@ static juce::Image *backgroundCache = nullptr;
 void Panel::paint(juce::Graphics &g)
 {
     if (backgroundCache == nullptr) {
-        backgroundCache = new juce::Image(juce::Image::RGB, (int)(W * ART), (int)(H * ART), true);
+        backgroundCache = new juce::Image(swtd::picture(juce::Image::RGB, (int)(W * ART), (int)(H * ART), true));
         juce::Graphics bg(*backgroundCache);
         bg.addTransform(juce::AffineTransform::scale(ART));
         paintBackground(bg);

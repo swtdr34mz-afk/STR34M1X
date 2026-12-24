@@ -14,6 +14,7 @@
 #include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "../common/SwtdPicture.h"
 
 namespace pk_ui {
 
@@ -251,5 +252,6 @@ private:
     bool ready = false;
     swtd::Tips tips { this, "str34m1x", kTips };
     swtd::HelpButton help { "str34m1x" };
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PkEditor)
 };
